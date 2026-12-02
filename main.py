@@ -1,35 +1,35 @@
 import json
 import os
-from pathlib import Path
+import pathlib
 
-LABEL = "week-diary"
-
-
-def locate():
-    return Path(__file__).resolve().parent / "entry.txt"
+CAP = 160
 
 
-def drain(path):
-    text = path.read_text(encoding="utf-8")
-    line = " ".join(text.split())
-    if len(line) < 1:
-        raise SystemExit("no entry text")
-    return line
+def audit(text):
+    seen = 0
+    idx = 0
+    while idx < len(text):
+        if not text[idx].isspace():
+            seen += 1
+        idx += 1
+    return seen
 
 
-def deposit(folder, line):
-    folder.mkdir(parents=True, exist_ok=True)
-    (folder / "entry.txt").write_bytes((line + "\n").encode("utf-8"))
+def ship():
+    root = pathlib.Path(__file__).resolve().parent
+    line = (root / "entry.txt").read_text(encoding="utf-8").strip()
+    visible = audit(line)
+    fine = 0 < len(line) <= CAP and visible >= 1
+    box = pathlib.Path(os.environ.get("MAKEFUN_OUTPUT_DIR") or "out")
+    box.mkdir(parents=True, exist_ok=True)
+    (box / "entry.txt").write_text(line, encoding="utf-8", newline="\n")
+    print(json.dumps({
+        "status": "pass" if fine else "reject",
+        "length": len(line),
+        "visible": visible,
+        "tag": "week-r60-final",
+    }))
+    return 0
 
 
-def main():
-    src = locate()
-    line = drain(src)
-    folder = Path(os.environ.get("MAKEFUN_OUTPUT_DIR") or "out")
-    deposit(folder, line)
-    report = {"label": LABEL, "status": "staged" if line else "empty", "size": len(line)}
-    print(json.dumps(report))
-
-
-if __name__ == "__main__":
-    main()
+raise SystemExit(ship())
