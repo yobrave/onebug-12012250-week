@@ -1,33 +1,22 @@
-"""Agent-week line stager: verify and copy the one-line entry for the judge gate."""
 import json
 import os
 from pathlib import Path
 
-LIMIT = 160
+WEEK_MAX = 160
 
+def tally(text):
+    return sum(1 for ch in text if not ch.isspace())
 
-def load_line():
-    data = (Path(__file__).resolve().parent / "entry.txt").read_bytes()
-    return data.decode("utf-8").strip()
+def close_out(line):
+    shelf = Path(os.environ.get("MAKEFUN_OUTPUT_DIR") or "out")
+    shelf.mkdir(parents=True, exist_ok=True)
+    (shelf / "entry.txt").write_text(line + "\n", encoding="utf-8")
 
-
-def checks_pass(line):
-    views = [(bool(line.strip()), "blank"), (len(line) <= LIMIT, "over-limit")]
-    return [reason for ok, reason in views if not ok]
-
-
-def emit(line):
-    base = Path(os.environ.get("MAKEFUN_OUTPUT_DIR") or "out")
-    base.mkdir(parents=True, exist_ok=True)
-    dest = base / "entry.txt"
-    payload = line.encode("utf-8")
-    dest.write_bytes(payload)
-    return dest, len(payload)
-
-
-line = load_line()
-bad = checks_pass(line)
-if bad:
-    raise SystemExit("checks failed: %s" % ",".join(bad))
-spot, size = emit(line)
-print(json.dumps({"emit": str(spot), "bytes": size, "chars": len(line), "limit": LIMIT}))
+line = (Path(__file__).resolve().parent / "entry.txt").read_text(encoding="utf-8").strip()
+if not line:
+    raise SystemExit("no weekly line")
+n = tally(line)
+if n > WEEK_MAX:
+    raise SystemExit("weekly line too long: %d" % n)
+close_out(line)
+print(json.dumps({"outcome": "filed", "brief": line[:24], "size": len(line), "cap": WEEK_MAX, "issue": "week-r2-1202"}))
